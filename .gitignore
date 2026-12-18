@@ -19,3 +19,11 @@ supabase/.temp
 
 # Written by `netlify dev` when it sets up the Edge Functions environment.
 deno.lock
+
+# Demo environment (keys for the demos Supabase project)
+.env.demo
+
+# Demo video: generated data, film frames, renders
+demo/video/data/
+demo/video/cap/
+demo/video/out/
