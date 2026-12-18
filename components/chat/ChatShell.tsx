@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { startTurn } from '@/lib/chat/client';
 import { listConversations, loadConversation, setConversationArchived } from '@/lib/chat/load';
 import type { ConversationRow, MessageWithChildren, ClaimRow, ToolCallRow } from '@/lib/chat/types';
@@ -8,6 +9,7 @@ import { ThreadsSidebar } from './ThreadsSidebar';
 import { MessageBubble, MessageContent } from './MessageBubble';
 import { ToolCallChip, type ToolCallView } from './ToolCallChip';
 import { ExhibitionPane } from './ExhibitionPane';
+import { PrintableConversation } from './PrintableConversation';
 
 /**
  * Poll cadence while a turn runs in the background function. 1.5 s keeps the
@@ -32,6 +34,8 @@ export function ChatShell() {
 
   const [activeClaim, setActiveClaim] = useState<ClaimRow | null>(null);
   const [activeClaimToolCall, setActiveClaimToolCall] = useState<ToolCallRow | null>(null);
+
+  const [exporting, setExporting] = useState(false);
 
   const scrollRef = useRef<HTMLDivElement>(null);
   const activeIdRef = useRef(activeId);
@@ -191,6 +195,25 @@ export function ChatShell() {
     setActiveClaimToolCall(toolCalls.find((tc) => tc.id === claim.tool_call_id) ?? null);
   }, []);
 
+  const exportTitle =
+    conversations.find((c) => c.id === activeId)?.title
+    || messages.find((m) => m.role === 'user')?.content.slice(0, 80)
+    || 'Investigación';
+
+  /** Opens the browser's print dialog on the print layout; "Guardar como PDF" there produces the file. */
+  const exportPdf = useCallback(() => {
+    const previousTitle = document.title;
+    window.addEventListener('afterprint', () => {
+      document.title = previousTitle;
+      setExporting(false);
+    }, { once: true });
+    // The print layout has to be in the DOM before print() snapshots the page.
+    flushSync(() => setExporting(true));
+    // Browsers suggest the document title as the PDF's filename.
+    document.title = `Calii - ${exportTitle.replace(/[\\/:*?"<>|\s]+/g, ' ').trim()}`;
+    window.print();
+  }, [exportTitle]);
+
   return (
     <div className="h-[calc(100vh-32px)] lg:h-[calc(100vh-56px)] -mt-1 grid grid-cols-1 lg:grid-cols-[220px_1fr_360px] gap-4 min-h-0">
       <div className="hidden lg:block min-h-0">
@@ -204,7 +227,19 @@ export function ChatShell() {
             <h1 className="text-[15px] font-bold">Investigar</h1>
             <div className="text-[11.5px] text-[var(--muted)]">Pregunta por qué, no qué — cruza los archivos que necesite.</div>
           </div>
-          <button onClick={startNew} className="lg:hidden text-[12px] font-medium text-teal-700">+ Nueva</button>
+          <div className="flex items-center gap-3 flex-none">
+            {messages.length > 0 && (
+              <button
+                onClick={exportPdf}
+                disabled={sending || messagesLoading}
+                title={sending ? 'Espera a que termine la respuesta' : 'Guardar la conversación como PDF para compartirla'}
+                className="text-[12px] font-medium text-teal-700 hover:underline disabled:opacity-40 disabled:no-underline"
+              >
+                ↓ Exportar PDF
+              </button>
+            )}
+            <button onClick={startNew} className="lg:hidden text-[12px] font-medium text-teal-700">+ Nueva</button>
+          </div>
         </div>
 
         <div ref={scrollRef} className="flex-1 overflow-y-auto p-4 space-y-3 min-h-0">
@@ -287,6 +322,8 @@ export function ChatShell() {
       <div className="hidden lg:block min-h-0">
         <ExhibitionPane claim={activeClaim} toolCall={activeClaimToolCall} />
       </div>
+
+      {exporting && <PrintableConversation title={exportTitle} messages={messages} />}
     </div>
   );
 }

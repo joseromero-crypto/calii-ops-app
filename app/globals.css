@@ -69,3 +69,21 @@
 .chat-markdown th, .chat-markdown td { border: 1px solid var(--line); padding: 4px 8px; text-align: left; }
 .chat-markdown th { background: var(--line-2); font-weight: 600; }
 .chat-markdown blockquote { border-left: 2px solid var(--line); padding-left: 0.8em; margin: 0.5em 0; color: var(--muted); }
+
+/* Chat PDF export (components/chat/PrintableConversation.tsx). Scoped with
+   :has() so a plain Cmd+P on any other page still prints that page. */
+.chat-print { display: none; }
+@media print {
+  @page { margin: 16mm; }
+  body:has(> .chat-print) { background: #fff; }
+  body:has(> .chat-print) > *:not(.chat-print) { display: none !important; }
+  .chat-print {
+    display: block;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  .chat-print-question, .chat-print-row, .chat-print tr { break-inside: avoid; }
+  .chat-print h1, .chat-print h2, .chat-print h3,
+  .chat-print-question, .chat-print-heading { break-after: avoid; }
+  .chat-print .chat-markdown pre { white-space: pre-wrap; }
+}
