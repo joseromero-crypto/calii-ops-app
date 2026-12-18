@@ -631,7 +631,16 @@ filtro de personas dos veces.
 > qué pestaña, qué esperabas, qué pasó. Yo los convierto en secciones
 > numeradas con causa raíz y criterios de aceptación antes de que se trabajen.
 
-- (vacío)
+- **2026-12-11 — Subir archivos: un upload queda `validated` y con ✓ subido aunque sus filas no se guardaron completas.**
+  - **Pestaña:** Subir archivos (`/upload`), semana vie 4 dic — jue 10 dic 2026.
+  - **Qué esperaba:** si un slot dice ✓ subido (y el anillo 29/29), todas las filas del CSV están en `upload_rows`.
+  - **Qué pasó (dos casos, confirmados en Supabase):**
+    1. **Desempeño operadores · Saltillo:** `uploads` con `status = validated`, `row_count = 15`, `validation_report` sin errores, pero **0 filas** en `upload_rows` (upload `a3f4948d…`, subido 18:34 UTC junto con los demás slots casi al mismo tiempo). El slot mostraba ✓ subido y en la app no había datos de Saltillo. El CSV estaba bien (15 filas, 384 pedidos armados).
+    2. **MNA · MH San Nicolás:** `row_count = 4864` pero sólo **2000 filas** en `upload_rows` (upload `70a4005c…`). Ese slot ya había subido completo; parece que un re-intento que falló en Netlify (`Unexpected token '<', "<HTML> <HE"…` / `"the edge fu"…`, timeout de la función con archivos de ~750 KB) borró las filas anteriores y sólo alcanzó a insertar 2000 antes de morir. El slot siguió en ✓ subido.
+  - **Por qué importa:** la UI no tiene forma de enterarse. El ✓ y el contador 29/29 salen del registro en `uploads`, no de las filas realmente guardadas, y "Recomputar snapshots" calcula con lo que haya (Saltillo quedó sin KPIs de operadores en el primer recompute).
+  - **Cómo se arregló esta vez (a mano):** re-subí los dos archivos solos → 15/15 y 4864/4864 filas, recompute de nuevo. Query para detectarlo:
+    `select u.app_id, u.city, u.hub_id, u.row_count, (select count(*) from upload_rows r where r.upload_id = u.id) as stored from uploads u where u.week_start = '<semana>' and u.row_count <> (select count(*) from upload_rows r where r.upload_id = u.id);`
+  - **Lo que sugiero para la sección numerada:** (a) marcar `validated` sólo después de confirmar `count(upload_rows) = row_count`, y si no coincide dejarlo en error visible en el slot; (b) que un re-upload no borre las filas viejas hasta que las nuevas estén completas (insert en el nuevo `upload_id` y swap al final, o transacción); (c) que el ✓ / anillo usen el conteo real de filas.
 
 ---
 
